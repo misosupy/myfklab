@@ -26,7 +26,7 @@ foreach (['points_change', 'points_added', 'demerit_points', 'points'] as $candi
 }
 
 // ==========================================
-// 1. INSERT: ISSUE NEW PENALTY NOTICE & LOG DEMERIT
+// 1. ISSUE NEW PENALTY NOTICE & LOG DEMERIT
 // ==========================================
 if (isset($_POST['insert_penalty'])) {
     $offender  = mysqli_real_escape_string($conn, $_POST['offender_user_ID'] ?? '');
@@ -37,7 +37,6 @@ if (isset($_POST['insert_penalty'])) {
     $issued_by = mysqli_real_escape_string($conn, $_SESSION['user_ID']);
     $qr_code   = 'QR-PEN-' . rand(100, 999);
 
-    // Guna 'Cleared' dalam DB jika RM 0.00 supaya serasi dengan ENUM('Unpaid','Paid','Cleared')
     $db_status      = ($fine <= 0) ? 'Cleared' : 'Unpaid';
     $display_status = ($fine <= 0) ? 'No Fine' : 'Unpaid';
 
@@ -86,12 +85,12 @@ if (isset($_POST['insert_penalty'])) {
             'remarks' => $remarks
         ];
 
-        $msg = "Berjaya! Notis penalti baharu ($qr_code) dan +$pts mata demerit telah direkodkan.";
+        $msg = "Penalty notice ($qr_code) and +$pts demerit points have been issued.";
     }
 }
 
 // ==========================================
-// 2. UPDATE PENUH: EDIT REKOD PENALTI
+// 2. EDIT PENALTY RECORD
 // ==========================================
 if (isset($_POST['update_penalty'])) {
     $pen_id    = (int)($_POST['penalty_ID'] ?? 0);
@@ -128,32 +127,32 @@ if (isset($_POST['update_penalty'])) {
         }
         mysqli_query($conn, "UPDATE user_demerit_logs SET " . implode(', ', $upd_log_parts) . " WHERE penalty_ID = $pen_id");
 
-        $msg = "Rekod Notis #$pen_id telah berjaya dikemas kini!";
+        $msg = "Penalty notice #$pen_id has been updated.";
     }
 }
 
 // ==========================================
-// 3. UPDATE PANTAS: MARK PAID
+// 3. MARK PAID
 // ==========================================
 if (isset($_GET['pay_id'])) {
     $pay_id = (int)$_GET['pay_id'];
     $highlight_id = $pay_id;
     mysqli_query($conn, "UPDATE penalty_notices SET payment_status = 'Paid' WHERE penalty_ID = $pay_id");
-    $msg = "Status bayaran untuk Notis #$pay_id telah dikemas kini kepada PAID.";
+    $msg = "Payment status for Notice #$pay_id has been marked as Paid.";
 }
 
 // ==========================================
-// 4. DELETE: PADAM REKOD PENALTI
+// 4. DELETE PENALTY RECORD
 // ==========================================
 if (isset($_GET['del_id'])) {
     $del_id = (int)$_GET['del_id'];
     mysqli_query($conn, "DELETE FROM user_demerit_logs WHERE penalty_ID = $del_id");
     mysqli_query($conn, "DELETE FROM penalty_notices WHERE penalty_ID = $del_id");
-    $msg = "Notis penalti #$del_id telah berjaya dipadam daripada pangkalan data.";
+    $msg = "Penalty notice #$del_id has been removed.";
 }
 
 // ==========================================
-// 5. VIEW: TARIK DATA UNTUK PAPARAN & GRAF
+// 5. FETCH DATA FOR DASHBOARD & ANALYTICS
 // ==========================================
 $collected = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COALESCE(SUM(fine_amount),0) AS total FROM penalty_notices WHERE payment_status IN ('Paid','Cleared')"))['total'];
 $unpaid    = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COALESCE(SUM(fine_amount),0) AS total FROM penalty_notices WHERE payment_status = 'Unpaid' AND fine_amount > 0"))['total'];
@@ -170,6 +169,18 @@ while ($c = mysqli_fetch_assoc($chart_q)) {
     $chart_labels[] = $c['violation_label'];
     $chart_data[]   = (int)$c['total_cases'];
 }
+
+$student_standing_q = mysqli_query($conn, "
+    SELECT u.user_ID, u.full_name,
+           COALESCE(SUM(v.demerit_points), 0) AS cumulative_pts,
+           COUNT(p.penalty_ID) AS total_offenses
+    FROM users u
+    JOIN penalty_notices p ON u.user_ID = p.offender_user_ID
+    JOIN violation_types v ON p.violation_type_ID = v.violation_type_ID
+    WHERE u.role = 'Student'
+    GROUP BY u.user_ID, u.full_name
+    ORDER BY cumulative_pts DESC
+");
 
 $penalties = mysqli_query($conn, "
     SELECT p.*, u.full_name, v.violation_label, v.demerit_points
@@ -195,7 +206,7 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyFKLab - Staff/Admin Penalty Enforcement</title>
+    <title>MyFKLab - Penalty Enforcement</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -206,17 +217,17 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
 <?php include 'navbar.php'; ?>
 
 <div class="container my-4">
-    <h4 class="fw-bold mb-1">Module 4: Penalty & Demerit Enforcement (Admin / Staff Dashboard)</h4>
-    <p class="text-muted small mb-4">Manage violation analytics, automated sanctions, QR penalty slips, and live CRUD operations.</p>
+    <h4 class="fw-bold mb-1">Penalty Enforcement</h4>
+    <p class="text-muted small mb-4">Monitor lab violations, manage penalty notices, and review demerit enforcement rules.</p>
 
     <?php if ($msg): ?>
         <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-            <strong>Database Updated:</strong> <?php echo $msg; ?>
+            <strong>Success:</strong> <?php echo $msg; ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
 
-    <!-- Kad Statistik Atas -->
+    <!-- Top Summary Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card border-0 shadow-sm rounded-3">
@@ -244,23 +255,73 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
         </div>
     </div>
 
-    <!-- Bahagian Graf Analitik -->
-    <div class="card border-0 shadow-sm rounded-3 mb-4">
-        <div class="card-header bg-white fw-bold">Violations by Category (Analytics)</div>
-        <div class="card-body d-flex align-items-center justify-content-center">
-            <canvas id="violationChart" style="max-height: 230px;"></canvas>
+    <!-- Analytics & Student Demerit Standing (2 Columns) -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white fw-bold">Violations by Category</div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <canvas id="violationChart" style="max-height: 220px;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                    <span>Student Cumulative Demerit Standing</span>
+                    <span class="badge bg-light text-dark border">Semester Summary</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Student</th>
+                                <th class="text-center">Offenses</th>
+                                <th class="text-center">Total Demerit</th>
+                                <th>Current Sanction</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (mysqli_num_rows($student_standing_q) > 0): ?>
+                                <?php while ($st = mysqli_fetch_assoc($student_standing_q)): ?>
+                                <?php
+                                    $c_pts = (int)$st['cumulative_pts'];
+                                    $act_q = mysqli_query($conn, "SELECT enforcement_action FROM enforcement_rules WHERE min_points <= $c_pts AND (max_points >= $c_pts OR max_points IS NULL) ORDER BY min_points DESC LIMIT 1");
+                                    $action_lbl = ($act_q && mysqli_num_rows($act_q) > 0) ? mysqli_fetch_assoc($act_q)['enforcement_action'] : 'Warning Recorded';
+                                    $act_badge = ($c_pts >= 50) ? 'bg-danger' : (($c_pts >= 20) ? 'bg-warning text-dark' : 'bg-info text-dark');
+                                ?>
+                                <tr>
+                                    <td>
+                                        <strong><?php echo htmlspecialchars($st['user_ID']); ?></strong><br>
+                                        <small class="text-muted"><?php echo htmlspecialchars($st['full_name']); ?></small>
+                                    </td>
+                                    <td class="text-center"><?php echo (int)$st['total_offenses']; ?></td>
+                                    <td class="text-center"><span class="badge bg-dark"><?php echo $c_pts; ?> pts</span></td>
+                                    <td><span class="badge <?php echo $act_badge; ?>"><?php echo htmlspecialchars($action_lbl); ?></span></td>
+                                </tr>
+                                <?php endwhile; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">No student demerit records yet.</td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Menu Tab -->
+    <!-- Navigation Tabs -->
     <ul class="nav nav-tabs mb-3" id="mod4Tabs" role="tablist">
-        <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-registry" type="button">1. Penalty Registry (View / Edit / Delete)</button></li>
-        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-issue" type="button">2. Issue Penalty Notice (Insert)</button></li>
-        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-rules" type="button">3. Enforcement Rules Config</button></li>
+        <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-registry" type="button">Penalty Registry</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-issue" type="button">Issue Penalty Notice</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-rules" type="button">Enforcement Rules</button></li>
     </ul>
 
     <div class="tab-content">
-        <!-- TAB 1: VIEW, EDIT, UPDATE & DELETE -->
+        <!-- TAB 1: PENALTY REGISTRY -->
         <div class="tab-pane fade show active" id="tab-registry">
             <div class="card border-0 shadow-sm rounded-3">
                 <div class="table-responsive">
@@ -297,11 +358,11 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
                                             '<?php echo htmlspecialchars($row['due_date'], ENT_QUOTES); ?>',
                                             '<?php echo htmlspecialchars($display_status, ENT_QUOTES); ?>',
                                             '<?php echo htmlspecialchars($row['remarks'], ENT_QUOTES); ?>'
-                                        )" title="Klik untuk lihat Kod QR">
+                                        )" title="View QR Slip">
                                         <i class="bi bi-qr-code me-1"></i><?php echo $row['penalty_qr_code']; ?>
                                     </button>
                                     <?php if ($is_highlighted): ?>
-                                        <span class="badge bg-primary ms-1">UPDATED</span>
+                                        <span class="badge bg-primary ms-1">Updated</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><strong><?php echo $row['offender_user_ID']; ?></strong> - <?php echo $row['full_name']; ?></td>
@@ -328,9 +389,9 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
                                                 '<?php echo htmlspecialchars($row['remarks'], ENT_QUOTES); ?>'
                                             )">Edit</button>
                                         <?php if (!$is_zero && $display_status === 'Unpaid'): ?>
-                                            <a href="?pay_id=<?php echo $row['penalty_ID']; ?>" class="btn btn-sm btn-success" onclick="return confirm('Sahkan bayaran diterima untuk notis ini?');">Mark Paid</a>
+                                            <a href="?pay_id=<?php echo $row['penalty_ID']; ?>" class="btn btn-sm btn-success" onclick="return confirm('Confirm payment received for this notice?');">Mark Paid</a>
                                         <?php endif; ?>
-                                        <a href="?del_id=<?php echo $row['penalty_ID']; ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Padam rekod penalti ini?');">Delete</a>
+                                        <a href="?del_id=<?php echo $row['penalty_ID']; ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure you want to delete this record?');">Delete</a>
                                     </div>
                                 </td>
                             </tr>
@@ -341,10 +402,10 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
             </div>
         </div>
 
-        <!-- TAB 2: INSERT PENALTY FORM -->
+        <!-- TAB 2: ISSUE PENALTY NOTICE -->
         <div class="tab-pane fade" id="tab-issue">
             <div class="card border-0 shadow-sm rounded-3 p-4">
-                <h6 class="fw-bold mb-3">Issue New Penalty Notice (Live Database Insert)</h6>
+                <h6 class="fw-bold mb-3">Issue New Penalty Notice</h6>
                 <form method="POST">
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -386,14 +447,14 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
         <!-- TAB 3: ENFORCEMENT RULES -->
         <div class="tab-pane fade" id="tab-rules">
             <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white fw-bold">Automated Sanction Thresholds (enforcement_rules)</div>
+                <div class="card-header bg-white fw-bold">Automated Sanction Thresholds</div>
                 <table class="table table-bordered mb-0">
                     <thead class="table-light">
                         <tr>
                             <th>Tier</th>
                             <th>Min Points</th>
                             <th>Max Points</th>
-                            <th>Automated Enforcement Action</th>
+                            <th>Enforcement Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -470,7 +531,7 @@ while ($v = mysqli_fetch_assoc($viol_res)) { $violations_arr[] = $v; }
     </div>
 </div>
 
-<!-- MODAL 2: PAPARAN KOD QR PENALTI -->
+<!-- MODAL 2: PENALTY QR SLIP -->
 <div class="modal fade" id="qrPenaltyModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content border-0 shadow text-center">
