@@ -2,53 +2,45 @@
 session_start();
 require 'db_connect.php';
 
-if (isset($_SESSION['user_ID']) && isset($_SESSION['role'])) {
+if (isset($_SESSION['user_ID'])) {
     if ($_SESSION['role'] === 'Student') {
-        header("Location: student_profile.php");
+        header("Location: my_penalties.php");
     } else {
-        header("Location: admin_users.php");
+        header("Location: penalty_dashboard.php");
     }
     exit();
 }
 
 $error = "";
-if (isset($_GET['timeout'])) {
-    $error = "Your session has expired due to inactivity. Please sign in again.";
-}
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = mysqli_real_escape_string($conn, trim($_POST['username'] ?? ''));
+    $password = $_POST['password'] ?? '';
 
-    $stmt = mysqli_prepare($conn, "SELECT user_ID, username, password_hash, full_name, role, account_status FROM users WHERE username = ? LIMIT 1");
-    mysqli_stmt_bind_param($stmt, "s", $username);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
+    $query = "SELECT * FROM users WHERE username = '$username' OR user_ID = '$username' LIMIT 1";
+    $result = mysqli_query($conn, $query);
 
-    if ($row = mysqli_fetch_assoc($result)) {
-        if ($row['account_status'] !== 'Verified') {
-            $error = "Akaun anda masih berstatus Pending pengesahan.";
-        } elseif (password_verify($password, $row['password_hash'])) {
-            session_regenerate_id(true);
-            $_SESSION['user_ID']       = $row['user_ID'];
-            $_SESSION['username']      = $row['username'];
-            $_SESSION['full_name']     = $row['full_name'];
-            $_SESSION['role']          = $row['role'];
-            $_SESSION['last_activity'] = time();
+    if ($result && mysqli_num_rows($result) === 1) {
+        $user = mysqli_fetch_assoc($result);
+        // Menyokong kedua-dua kata laluan biasa (demo) dan password_hash
+        if ($password === $user['password'] || password_verify($password, $user['password'])) {
+            $_SESSION['user_ID']   = $user['user_ID'];
+            $_SESSION['username']  = $user['username'];
+            $_SESSION['full_name'] = $user['full_name'];
+            $_SESSION['role']      = $user['role'];
 
-            if ($row['role'] === 'Student') {
-                header("Location: student_profile.php");
+            if ($user['role'] === 'Student') {
+                header("Location: my_penalties.php");
             } else {
-                header("Location: admin_users.php");
+                header("Location: penalty_dashboard.php");
             }
             exit();
         } else {
-            $error = "Kata laluan tidak sah.";
+            $error = "Invalid username or password. Please try again.";
         }
     } else {
-        $error = "Nama pengguna tidak dijumpai.";
+        $error = "Invalid username or password. Please try again.";
     }
-    mysqli_stmt_close($stmt);
 }
 ?>
 <!DOCTYPE html>
@@ -56,46 +48,148 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyFKLab - Login</title>
+    <title>MyFKLab - Sign In</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --umpsa-navy: #0B4F8A;
+            --umpsa-teal: #009B9E;
+            --umpsa-gold: #F5C518;
+        }
+        body {
+            background: linear-gradient(135deg, #f0f6f9 0%, #e1edf2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 430px;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 12px 32px rgba(11, 79, 138, 0.12);
+            border-top: 5px solid var(--umpsa-navy);
+            overflow: hidden;
+        }
+        .brand-accent-bar {
+            height: 3px;
+            background: linear-gradient(90deg, var(--umpsa-teal) 0%, var(--umpsa-gold) 50%, var(--umpsa-navy) 100%);
+        }
+        .logo-wrapper img {
+            max-height: 115px;
+            width: auto;
+            object-fit: contain;
+        }
+        .system-title {
+            color: var(--umpsa-navy);
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+        .system-subtitle {
+            color: var(--umpsa-teal);
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .form-label {
+            color: #1e293b;
+            font-weight: 600;
+            font-size: 0.88rem;
+        }
+        .form-control {
+            background-color: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            padding: 0.65rem 0.9rem;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .form-control:focus {
+            background-color: #ffffff;
+            border-color: var(--umpsa-teal);
+            box-shadow: 0 0 0 0.2rem rgba(0, 155, 158, 0.18);
+        }
+        .btn-umpsa {
+            background: linear-gradient(90deg, var(--umpsa-navy) 0%, #0d62ab 100%);
+            border: none;
+            color: #ffffff;
+            font-weight: 600;
+            padding: 0.7rem;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-umpsa:hover {
+            background: linear-gradient(90deg, var(--umpsa-teal) 0%, var(--umpsa-navy) 100%);
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(0, 155, 158, 0.25);
+        }
+        .card-footer-note {
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.78rem;
+            color: #64748b;
+        }
+    </style>
 </head>
-<body class="bg-light login-page">
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-5">
-            <div class="card shadow-sm border-0 rounded-4">
-                <div class="card-body p-4">
-                    <div class="text-center mb-4">
-                        <h3 class="fw-bold text-primary">MyFKLab</h3>
-                        <p class="text-muted small">Faculty of Computing Lab Management System</p>
-                    </div>
+<body>
 
-                    <?php if ($error): ?>
-                        <div class="alert alert-danger py-2 small"><?php echo htmlspecialchars($error); ?></div>
-                    <?php endif; ?>
+<div class="container px-3">
+    <div class="login-card mx-auto">
+        <div class="brand-accent-bar"></div>
+        <div class="p-4 p-sm-5 pb-4">
+            <!-- Logo UMPSA Fakulti Komputeran -->
+            <div class="text-center logo-wrapper mb-3">
+                <img src="umpsa_fk.png" alt="UMPSA Fakulti Komputeran Logo">
+            </div>
 
-                    <form method="POST">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Username</label>
-                            <input type="text" name="username" class="form-control" placeholder="e.g. siti_staff / ahmad_ali" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Enter password" required>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-semibold">Sign In</button>
-                    </form>
+            <!-- Tajuk Sistem -->
+            <div class="text-center mb-4">
+                <h4 class="system-title mb-1">MyFKLab</h4>
+                <p class="system-subtitle mb-0">Faculty of Computing Lab Management System</p>
+            </div>
 
-                    <div class="mt-3 p-2 bg-light rounded small text-muted">
-                        <strong>Demo Accounts (Password: <code>password</code>)</strong><br>
-                        Staff: <code>siti_staff</code> | Admin: <code>admin_fk</code><br>
-                        Student: <code>ahmad_ali</code>
+            <?php if ($error): ?>
+                <div class="alert alert-danger py-2 small border-0 d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    <div><?php echo htmlspecialchars($error); ?></div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Borang Log Masuk -->
+            <form method="POST" autocomplete="off">
+                <div class="mb-3">
+                    <label for="username" class="form-label">Username / Staff & Student ID</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0 text-muted">
+                            <i class="bi bi-person"></i>
+                        </span>
+                        <input type="text" id="username" name="username" class="form-control border-start-0 ps-1" placeholder="Enter your username or ID" required autofocus>
                     </div>
                 </div>
-            </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0 text-muted">
+                            <i class="bi bi-lock"></i>
+                        </span>
+                        <input type="password" id="password" name="password" class="form-control border-start-0 ps-1" placeholder="Enter your password" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-umpsa w-100">
+                    Sign In <i class="bi bi-box-arrow-in-right ms-1"></i>
+                </button>
+            </form>
+        </div>
+
+        <div class="card-footer-note text-center py-3">
+            &copy; 2026 Universiti Malaysia Pahang Al-Sultan Abdullah &bull; Fakulti Komputeran
         </div>
     </div>
 </div>
+
 </body>
 </html>
