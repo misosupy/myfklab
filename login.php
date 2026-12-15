@@ -4,7 +4,7 @@ require 'db_connect.php';
 
 if (isset($_SESSION['user_ID'])) {
     if ($_SESSION['role'] === 'Student') {
-        header("Location: my_penalties.php");
+        header("Location: student_penalties.php");
     } else {
         header("Location: penalty_dashboard.php");
     }
@@ -22,15 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($result && mysqli_num_rows($result) === 1) {
         $user = mysqli_fetch_assoc($result);
-        // Menyokong kedua-dua kata laluan biasa (demo) dan password_hash
-        if ($password === $user['password'] || password_verify($password, $user['password'])) {
+        $stored_pw = $user['password_hash'] ?? $user['password'] ?? $user['user_password'] ?? $user['pass'] ?? '';
+
+        if (!empty($stored_pw) and ($password === $stored_pw or password_verify($password, $stored_pw))) {
             $_SESSION['user_ID']   = $user['user_ID'];
-            $_SESSION['username']  = $user['username'];
-            $_SESSION['full_name'] = $user['full_name'];
+            $_SESSION['username']  = $user['username'] ?? $user['user_ID'];
+            $_SESSION['full_name'] = $user['full_name'] ?? '';
             $_SESSION['role']      = $user['role'];
 
             if ($user['role'] === 'Student') {
-                header("Location: my_penalties.php");
+                header("Location: student_penalties.php");
             } else {
                 header("Location: penalty_dashboard.php");
             }
@@ -139,12 +140,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="login-card mx-auto">
         <div class="brand-accent-bar"></div>
         <div class="p-4 p-sm-5 pb-4">
-            <!-- Logo UMPSA Fakulti Komputeran -->
             <div class="text-center logo-wrapper mb-3">
                 <img src="umpsa_fk.png" alt="UMPSA Fakulti Komputeran Logo">
             </div>
 
-            <!-- Tajuk Sistem -->
             <div class="text-center mb-4">
                 <h4 class="system-title mb-1">MyFKLab</h4>
                 <p class="system-subtitle mb-0">Faculty of Computing Lab Management System</p>
@@ -157,7 +156,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
-            <!-- Borang Log Masuk -->
             <form method="POST" autocomplete="off">
                 <div class="mb-3">
                     <label for="username" class="form-label">Username / Staff & Student ID</label>
