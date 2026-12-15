@@ -2,7 +2,7 @@
 session_start();
 require 'db_connect.php';
 
-if (!isset($_SESSION['user_ID']) || $_SESSION['role'] !== 'Student') {
+if (!isset($_SESSION['user_ID']) or $_SESSION['role'] !== 'Student') {
     header("Location: login.php");
     exit();
 }
@@ -37,7 +37,7 @@ if ($total_demerit > 0) {
         WHERE min_points <= $total_demerit AND (max_points >= $total_demerit OR max_points IS NULL)
         ORDER BY min_points DESC LIMIT 1
     ");
-    if ($rule_q && mysqli_num_rows($rule_q) > 0) {
+    if ($rule_q and mysqli_num_rows($rule_q) > 0) {
         $sanction_text = mysqli_fetch_assoc($rule_q)['enforcement_action'];
     } else {
         $sanction_text = "Warning Recorded";
@@ -65,30 +65,69 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --umpsa-navy: #0B4F8A;
+            --umpsa-teal: #009B9E;
+            --umpsa-gold: #F5C518;
+        }
+        .page-title {
+            color: var(--umpsa-navy);
+            font-weight: 800;
+        }
+        .stat-card-navy {
+            border-top: 4px solid var(--umpsa-navy) !important;
+        }
+        .stat-card-teal {
+            border-top: 4px solid var(--umpsa-teal) !important;
+        }
+        .stat-card-gold {
+            border-top: 4px solid var(--umpsa-gold) !important;
+        }
+        .btn-qr-umpsa {
+            background-color: var(--umpsa-navy);
+            color: #ffffff;
+            border: none;
+            transition: all 0.2s ease;
+        }
+        .btn-qr-umpsa:hover {
+            background-color: var(--umpsa-teal);
+            color: #ffffff;
+        }
+        .modal-header-umpsa {
+            background: linear-gradient(90deg, var(--umpsa-navy) 0%, #0d62ab 100%);
+            color: #ffffff;
+        }
+        .slip-logo {
+            max-height: 38px;
+            width: auto;
+            object-fit: contain;
+        }
+    </style>
 </head>
 <body class="bg-light">
 
 <?php include 'navbar.php'; ?>
 
 <div class="container my-4">
-    <h4 class="fw-bold mb-1">My Penalties & Demerit Standing</h4>
+    <h4 class="page-title mb-1">My Penalties & Demerit Standing</h4>
     <p class="text-muted small mb-4">View your cumulative demerit points, active lab sanctions, and official penalty slips.</p>
 
     <!-- Summary Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card border-0 shadow-sm rounded-3 h-100 stat-card-navy">
                 <div class="card-body">
-                    <span class="text-muted small">Cumulative Demerit Points</span>
+                    <span class="text-muted small fw-semibold">Cumulative Demerit Points</span>
                     <h3 class="fw-bold text-dark mt-1 mb-1"><?php echo $total_demerit; ?> <span class="fs-6 fw-normal text-muted">pts</span></h3>
                     <small class="text-muted">Points accumulate across the semester</small>
                 </div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card border-0 shadow-sm rounded-3 h-100 stat-card-teal">
                 <div class="card-body">
-                    <span class="text-muted small">Outstanding Fines</span>
+                    <span class="text-muted small fw-semibold">Outstanding Fines</span>
                     <h3 class="fw-bold <?php echo $unpaid_total > 0 ? 'text-danger' : 'text-success'; ?> mt-1 mb-1">
                         RM <?php echo number_format($unpaid_total, 2); ?>
                     </h3>
@@ -97,9 +136,9 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card border-0 shadow-sm rounded-3 h-100 stat-card-gold">
                 <div class="card-body">
-                    <span class="text-muted small">Current Enforcement Status</span>
+                    <span class="text-muted small fw-semibold">Current Enforcement Status</span>
                     <div class="mt-2">
                         <span class="badge <?php echo $sanction_badge; ?> fs-6 text-wrap text-start">
                             <?php echo htmlspecialchars($sanction_text); ?>
@@ -112,9 +151,9 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
 
     <!-- Penalty History Table -->
     <div class="card border-0 shadow-sm rounded-3 mb-4">
-        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-            <span>Penalty Notice History</span>
-            <span class="badge bg-light text-dark border"><?php echo htmlspecialchars($student_id); ?></span>
+        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center py-3">
+            <span style="color: var(--umpsa-navy);">Penalty Notice History</span>
+            <span class="badge bg-light text-dark border px-3 py-2"><?php echo htmlspecialchars($student_id); ?></span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -130,7 +169,7 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if ($records_q && mysqli_num_rows($records_q) > 0): ?>
+                    <?php if ($records_q and mysqli_num_rows($records_q) > 0): ?>
                         <?php while ($row = mysqli_fetch_assoc($records_q)): ?>
                         <?php
                             $is_zero = ((float)$row['fine_amount'] <= 0);
@@ -140,7 +179,7 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
                         ?>
                         <tr>
                             <td>
-                                <button type="button" class="btn btn-sm btn-dark fw-semibold"
+                                <button type="button" class="btn btn-sm btn-qr-umpsa fw-semibold"
                                     onclick="showQrModal(
                                         '<?php echo htmlspecialchars($row['penalty_qr_code'], ENT_QUOTES); ?>',
                                         '<?php echo htmlspecialchars($student_id . ' - ' . $full_name, ENT_QUOTES); ?>',
@@ -148,6 +187,7 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
                                         'RM <?php echo number_format($row['fine_amount'], 2); ?>',
                                         '<?php echo htmlspecialchars($row['due_date'], ENT_QUOTES); ?>',
                                         '<?php echo htmlspecialchars($display_status, ENT_QUOTES); ?>',
+                                        '<?php echo htmlspecialchars($badge_class, ENT_QUOTES); ?>',
                                         '<?php echo htmlspecialchars($row['remarks'], ENT_QUOTES); ?>'
                                     )">
                                     <i class="bi bi-qr-code me-1"></i><?php echo htmlspecialchars($row['penalty_qr_code']); ?>
@@ -173,7 +213,7 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
 
     <!-- Enforcement Rules Reference -->
     <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-header bg-white fw-bold">Lab Demerit & Sanction Guidelines</div>
+        <div class="card-header bg-white fw-bold py-3" style="color: var(--umpsa-navy);">Lab Demerit & Sanction Guidelines</div>
         <div class="table-responsive">
             <table class="table table-bordered mb-0">
                 <thead class="table-light">
@@ -185,7 +225,9 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
                 <tbody>
                     <?php while ($r = mysqli_fetch_assoc($rules_q)): ?>
                     <tr>
-                        <td><?php echo (int)$r['min_points']; ?> - <?php echo $r['max_points'] ? (int)$r['max_points'] . ' pts' : '80+ pts'; ?></td>
+                        <td class="fw-semibold">
+                            <?php echo $r['max_points'] ? (int)$r['min_points'] . ' - ' . (int)$r['max_points'] . ' pts' : (int)$r['min_points'] . '+ pts'; ?>
+                        </td>
                         <td class="fw-semibold text-danger"><?php echo htmlspecialchars($r['enforcement_action']); ?></td>
                     </tr>
                     <?php endwhile; ?>
@@ -194,20 +236,22 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
         </div>
     </div>
 </div>
-</div>
 
 <!-- MODAL: PENALTY QR SLIP -->
 <div class="modal fade" id="qrPenaltyModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content border-0 shadow text-center">
-            <div class="modal-header bg-dark text-white py-2">
+        <div class="modal-content border-0 shadow text-center overflow-hidden">
+            <div class="modal-header modal-header-umpsa py-2">
                 <h6 class="modal-title fw-bold mx-auto">MyFKLab Official Penalty Slip</h6>
                 <button type="button" class="btn-close btn-close-white ms-0" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-4">
+                <div class="mb-2">
+                    <img src="umpsa_fk.png" alt="UMPSA FK" class="slip-logo">
+                </div>
                 <div id="qrcodeCanvas" class="d-flex justify-content-center mb-3 p-2 bg-white border rounded"></div>
-                <h5 class="fw-bold mb-1" id="qr_code_text"></h5>
-                <span class="badge bg-warning text-dark mb-3" id="qr_status_text"></span>
+                <h5 class="fw-bold mb-1" style="color: var(--umpsa-navy);" id="qr_code_text"></h5>
+                <span class="badge mb-3" id="qr_status_text"></span>
                 <div class="text-start small border-top pt-2">
                     <p class="mb-1"><strong>Student:</strong> <span id="qr_student_text"></span></p>
                     <p class="mb-1"><strong>Offense:</strong> <span id="qr_viol_text"></span></p>
@@ -216,8 +260,8 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
                     <p class="mb-0 text-muted"><strong>Remarks:</strong> <span id="qr_remarks_text"></span></p>
                 </div>
             </div>
-            <div class="modal-footer justify-content-center py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+            <div class="modal-footer justify-content-center py-2 bg-light">
+                <button type="button" class="btn btn-sm btn-secondary px-4" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -225,14 +269,14 @@ $rules_q = mysqli_query($conn, "SELECT * FROM enforcement_rules ORDER BY min_poi
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-function showQrModal(qr, student, viol, fine, due, status, remarks) {
+function showQrModal(qr, student, viol, fine, due, status, badgeClass, remarks) {
     const qrContainer = document.getElementById('qrcodeCanvas');
     qrContainer.innerHTML = '';
     const qrPayload = `MYFKLAB-PENALTY|${qr}|${student}|${viol}|${fine}|Status:${status}`;
     new QRCode(qrContainer, {
         text: qrPayload,
-        width: 160,
-        height: 160
+        width: 150,
+        height: 150
     });
 
     document.getElementById('qr_code_text').innerText = qr;
@@ -240,11 +284,15 @@ function showQrModal(qr, student, viol, fine, due, status, remarks) {
     document.getElementById('qr_viol_text').innerText = viol;
     document.getElementById('qr_fine_text').innerText = fine;
     document.getElementById('qr_due_text').innerText = due;
-    document.getElementById('qr_status_text').innerText = status;
+
+    const statusBadge = document.getElementById('qr_status_text');
+    statusBadge.innerText = status;
+    statusBadge.className = 'badge mb-3 ' + badgeClass;
+
     document.getElementById('qr_remarks_text').innerText = remarks;
 
     new bootstrap.Modal(document.getElementById('qrPenaltyModal')).show();
 }
 </script>
 </body>
-</html> 
+</html>
