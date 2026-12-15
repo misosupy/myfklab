@@ -58,6 +58,11 @@ $is_student = ($role === 'Student');
                 </a>
             </li>
             <li>
+                <a href="equipment_manage.php" class="sidebar-link <?php echo $current_page == 'equipment_manage.php' ? 'active' : ''; ?>">
+                    <i class="bi bi-tools"></i> <span>Equipment Management</span>
+                </a>
+            </li>
+            <li>
                 <a href="penalty_dashboard.php" class="sidebar-link <?php echo $current_page == 'penalty_dashboard.php' ? 'active' : ''; ?>">
                     <i class="bi bi-shield-exclamation"></i> <span>Penalty Enforcement</span>
                 </a>
