@@ -247,4 +247,4 @@ function showQrModal(qr, student, viol, fine, due, status, remarks) {
 }
 </script>
 </body>
-</html>
+</html> 
